@@ -49,9 +49,9 @@ enum CLI {
         switch action {
         case "start":
             let old = HoldStore.live().first { $0.id == id }
+            // Only record the session. Lidless acts on it if the app is open, but a hook never opens the app.
             HoldStore.write(Hold(id: id, pid: agentAncestor(), label: target.label, kind: "hook",
                                  started: old?.started ?? Date().timeIntervalSince1970))
-            launchAppIfNeeded()
         case "stop":
             HoldStore.remove(id: id)
         default: break

@@ -30,7 +30,7 @@ Lidless keeps your Mac awake with the lid closed for exactly as long as your cod
 
 - **Awake with the lid closed** while an agent works. No external monitor, no Terminal commands.
 - **Ends when your agent ends.** The moment the last agent finishes, normal sleep is back. If the lid is shut, the Mac sleeps within seconds.
-- **Exact for Claude Code and Codex.** Hooks are added in the background and report every turn's start and finish.
+- **Exact for Claude Code and Codex.** Hooks are added in the background and report every turn's start and finish. Hooks never open Lidless; it only keeps your Mac awake while the app is open.
 - **Works with the rest by activity:** Gemini CLI, Aider, OpenCode, Cursor Agent, Goose, Amp, Qwen Code, Crush, Droid, Copilot CLI.
 - **Wrap anything else** with `lidless run -- <command>`.
 - **Safety guards.** Lets go at 20% battery on battery power, on a critical thermal state, and on quit. A crash is repaired on next launch.
