@@ -193,12 +193,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Actions
 
-    /// Keeps Claude Code and Codex hooks installed in the background, pointing at this copy of the app.
+    /// Keeps Claude Code, Codex and Antigravity hooks installed in the background, pointing at this copy of the app.
     /// Only writes when they are missing or stale, and never touches a file it can't parse.
     private var hookWriteFailed: Set<String> = []
     private func syncHooks() {
         guard let binary = Bundle.main.executablePath else { return }
-        for t in HookTarget.all where FileManager.default.fileExists(atPath: t.home.path) && !hookWriteFailed.contains(t.key) {
+        for t in HookTarget.all where t.isAgentInstalled && !hookWriteFailed.contains(t.key) {
             if !Hooks.isCurrent(t, binary: binary) {
                 do { try Hooks.set(t, installed: true, binary: binary) } catch { hookWriteFailed.insert(t.key) }
             }
@@ -234,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func uninstall() {
         let a = NSAlert()
         a.messageText = "Uninstall Lidless?"
-        a.informativeText = "Removes the pmset permission, the lidless command, and the Claude Code and Codex hooks, restores normal sleep, then moves the app to the Trash."
+        a.informativeText = "Removes the pmset permission, the lidless command, and the Claude Code, Codex and Antigravity hooks, restores normal sleep, then moves the app to the Trash."
         a.addButton(withTitle: "Uninstall")
         a.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
@@ -273,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         a.informativeText = """
         Lidless keeps your Mac awake with the lid closed while an agent is working, and lets it sleep the moment the work is done.
 
-        Set Up asks for your password once to allow two commands: pmset disablesleep 1 and 0. Claude Code and Codex turns are tracked automatically.
+        Set Up asks for your password once to allow two commands: pmset disablesleep 1 and 0. Claude Code, Codex and Antigravity turns are tracked automatically.
         """
         a.addButton(withTitle: "Set Up")
         a.addButton(withTitle: "Not Now")

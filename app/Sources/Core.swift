@@ -119,6 +119,7 @@ enum Agents {
     static let known: [String: String] = [
         "claude": "Claude Code",
         "codex": "Codex",
+        "antigravity": "Antigravity",
         "gemini": "Gemini CLI",
         "aider": "Aider",
         "opencode": "OpenCode",
@@ -130,6 +131,9 @@ enum Agents {
         "droid": "Droid",
         "copilot": "Copilot CLI",
         "kiro-cli": "Kiro",
+    ]
+    static let aliases: [String: String] = [
+        "agy": "antigravity",
     ]
     static let runtimes: Set<String> = ["node", "bun", "deno", "python", "python3"]
 
@@ -147,6 +151,7 @@ enum Agents {
             name = (script as NSString).lastPathComponent
         }
         if name.hasSuffix(".js") || name.hasSuffix(".mjs") { name = String(name.split(separator: ".").first ?? "") }
+        name = aliases[name] ?? name
         return known[name] == nil ? nil : name
     }
 

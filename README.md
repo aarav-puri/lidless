@@ -30,7 +30,7 @@ Lidless keeps your Mac awake with the lid closed for exactly as long as your cod
 
 - **Awake with the lid closed** while an agent works. No external monitor, no Terminal commands.
 - **Ends when your agent ends.** The moment the last agent finishes, normal sleep is back. If the lid is shut, the Mac sleeps within seconds.
-- **Exact for Claude Code and Codex.** Hooks are added in the background and report every turn's start and finish. Hooks never open Lidless; it only keeps your Mac awake while the app is open.
+- **Exact for Claude Code, Codex and Antigravity.** Hooks are added in the background and report every turn's start and finish. Hooks never open Lidless; it only keeps your Mac awake while the app is open.
 - **Works with the rest by activity:** Gemini CLI, Aider, OpenCode, Cursor Agent, Goose, Amp, Qwen Code, Crush, Droid, Copilot CLI.
 - **Wrap anything else** with `lidless run -- <command>`.
 - **Safety guards.** Lets go at 20% battery on battery power, on a critical thermal state, and on quit. A crash is repaired on next launch.
@@ -41,6 +41,7 @@ Lidless keeps your Mac awake with the lid closed for exactly as long as your cod
 | --- | --- | --- |
 | Claude Code | `UserPromptSubmit` starts, `Stop` and `SessionEnd` end (`~/.claude/settings.json`) | Exact |
 | Codex CLI | `UserPromptSubmit` starts, `Stop`, `Interrupt` and `SessionEnd` end (`~/.codex/hooks.json`) | Exact, after Codex's one-time hook review |
+| Antigravity | `PreInvocation` starts, `Stop` ends (`~/.gemini/config/hooks.json`) | Exact |
 | Everything else | Your agent or anything it spawned is using CPU; released after two quiet minutes | Close |
 | `lidless run -- <cmd>` | The command is running | Exact |
 
@@ -60,7 +61,7 @@ The menubar icon is a closed laptop:
 > Lidless is not notarized yet. The first time, right-click **Lidless.app** and choose **Open**. On macOS 15 and later, use **System Settings > Privacy & Security > Open Anyway**.
 
 > [!NOTE]
-> **What Set Up changes.** It adds `/etc/sudoers.d/lidless`, which lets your user run exactly two commands without a password: `pmset -a disablesleep 1` and `pmset -a disablesleep 0`. It links `lidless` into `/usr/local/bin`. Hooks for Claude Code and Codex are added in the background (plus `codex_hooks = true` in `~/.codex/config.toml`), each with a backup of the original file. **Uninstall** in the menu removes all of it.
+> **What Set Up changes.** It adds `/etc/sudoers.d/lidless`, which lets your user run exactly two commands without a password: `pmset -a disablesleep 1` and `pmset -a disablesleep 0`. It links `lidless` into `/usr/local/bin`. Hooks for Claude Code, Codex and Antigravity are added in the background (plus `codex_hooks = true` in `~/.codex/config.toml`), each with a backup of the original file. **Uninstall** in the menu removes all of it.
 
 Requires macOS 13 or later. Universal binary for Apple Silicon and Intel.
 

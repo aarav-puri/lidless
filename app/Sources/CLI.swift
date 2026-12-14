@@ -7,7 +7,7 @@ enum CLI {
     usage:
       lidless run -- <command> [args...]   keep the Mac awake until the command exits
       lidless status                       show what Lidless is holding for
-      lidless hook start|stop [agent]      used by the Claude Code and Codex hooks
+      lidless hook start|stop [agent]      used by the Claude Code, Codex and Antigravity hooks
 
     """
 
@@ -38,12 +38,12 @@ enum CLI {
 
     // MARK: hook
 
-    /// Agent hook. UserPromptSubmit starts a hold for the session; Stop, Interrupt and SessionEnd end it.
+    /// Agent hook. Start events open a hold for the session; Stop, Interrupt and SessionEnd end it.
     static func hook(_ action: String, agent: String) -> Int32 {
         let target = HookTarget.target(for: agent)
         let input = FileHandle.standardInput.readDataToEndOfFile()
         let json = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any] ?? [:]
-        let session = (json["session_id"] as? String) ?? "pid-\(agentAncestor())"
+        let session = (json["session_id"] as? String) ?? (json["conversationId"] as? String) ?? "pid-\(agentAncestor())"
         let id = "\(target.key)-" + session
         HookSeen.mark(target.key)
         switch action {
@@ -56,6 +56,7 @@ enum CLI {
             HoldStore.remove(id: id)
         default: break
         }
+        if case .named = target.format { print("{}") }
         return 0
     }
 
@@ -132,6 +133,9 @@ enum SelfTest {
         check(Agents.match("node /opt/homebrew/bin/claude") == "claude", "node claude")
         check(Agents.match("/opt/homebrew/bin/node /opt/homebrew/lib/node_modules/@google/gemini-cli/dist/gemini.js") == "gemini", "gemini js")
         check(Agents.match("codex exec fix the tests") == "codex", "codex")
+        check(Agents.match("/usr/local/bin/agy -p fix tests") == "antigravity", "agy cli")
+        check(Agents.match("node /opt/homebrew/bin/agy") == "antigravity", "node agy")
+        check(Agents.match("antigravity") == "antigravity", "antigravity")
         check(Agents.match("python3 -m pip install aider") == nil, "python flags skipped")
         check(Agents.match("/Applications/Claude.app/Contents/MacOS/Claude") == nil, "Claude desktop is not an agent")
         check(Agents.match("/usr/bin/vim notes.txt") == nil, "vim")
@@ -184,8 +188,19 @@ enum SelfTest {
         let removed = Hooks.merged(twice, binary: "x", install: false)
         check(!Hooks.isInstalled(in: removed), "hooks removed")
         let codex = Hooks.merged([:], binary: "/A/Lidless.app/Contents/MacOS/Lidless", install: true, target: .codex)
-        check(Hooks.isInstalled(in: codex, events: HookTarget.codex.events), "codex hooks")
+        check(Hooks.isInstalled(in: codex, target: .codex), "codex hooks")
         check(((codex["hooks"] as? [String: Any])?["Interrupt"] as? [[String: Any]])?.first.map { "\($0)".contains("hook stop codex") } == true, "codex command")
+
+        // Antigravity hooks: top-level named entry with flat handler arrays, preserving other hooks.
+        let agyExisting: [String: Any] = ["other": ["Stop": [["type": "command", "command": "echo hi"]]]]
+        let agy = Hooks.merged(agyExisting, binary: "/A/Lidless.app/Contents/MacOS/Lidless", install: true, target: .antigravity)
+        let agyTwice = Hooks.merged(agy, binary: "/A/Lidless.app/Contents/MacOS/Lidless", install: true, target: .antigravity)
+        check(Hooks.isInstalled(in: agy, target: .antigravity), "antigravity hooks")
+        check(((agyTwice["lidless"] as? [String: Any])?["PreInvocation"] as? [[String: Any]])?.count == 1, "antigravity start idempotent")
+        check(((agyTwice["lidless"] as? [String: Any])?["Stop"] as? [[String: Any]])?.first?["command"] as? String == "'/A/Lidless.app/Contents/MacOS/Lidless' hook stop antigravity", "antigravity stop command")
+        let agyRemoved = Hooks.merged(agyTwice, binary: "x", install: false, target: .antigravity)
+        check(!Hooks.isInstalled(in: agyRemoved, target: .antigravity), "antigravity hooks removed")
+        check(agyRemoved["other"] != nil, "antigravity other hooks kept")
 
         // Codex feature flag.
         check(CodexFeature.withFlag("model = \"x\"\n\n[features]\nmemories = true\n") == "model = \"x\"\n\n[features]\ncodex_hooks = true\nmemories = true\n", "flag into features")

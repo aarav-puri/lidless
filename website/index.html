@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lidless - Keep Agents Running With the Lid Closed</title>
-<meta name="description" content="Free macOS menubar app that keeps your Mac awake with the lid closed for exactly as long as your coding agent is working. Claude Code, Codex, Gemini CLI and more. No timers.">
+<meta name="description" content="Free macOS menubar app that keeps your Mac awake with the lid closed for exactly as long as your coding agent is working. Claude Code, Codex, Antigravity, Gemini CLI and more. No timers.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:title" content="Lidless - Keep Agents Running With the Lid Closed">
@@ -256,12 +256,12 @@
       <h2>Your Agent Starts.<br><span class="accent">Lidless Knows.</span></h2>
     </div>
     <div class="tiles text lit in">
-      <div class="glass"><h3>Claude Code and Codex: exact</h3><p>Lidless adds hooks to <code>~/.claude/settings.json</code> and <code>~/.codex/hooks.json</code> in the background. <code>UserPromptSubmit</code> starts a hold; <code>Stop</code>, <code>SessionEnd</code> and, for Codex, <code>Interrupt</code> end it. Works across every session and terminal. Codex asks to review new hooks once the next time it opens. Until then, Codex is tracked by activity.</p></div>
+      <div class="glass"><h3>Claude Code, Codex &amp; Antigravity: exact</h3><p>Lidless adds hooks to <code>~/.claude/settings.json</code>, <code>~/.codex/hooks.json</code> and <code>~/.gemini/config/hooks.json</code> in the background. <code>UserPromptSubmit</code> (or <code>PreInvocation</code> in Antigravity) starts a hold; <code>Stop</code>, <code>SessionEnd</code> and, for Codex, <code>Interrupt</code> end it. Works across every session and terminal. Codex asks to review new hooks once the next time it opens. Until then, Codex is tracked by activity.</p></div>
       <div class="glass"><h3>Other agents: by activity</h3><p>Everything else is detected by process. An agent counts as working while it or anything it spawned is using CPU. Lidless waits two quiet minutes before letting go, so a slow model response is not mistaken for done.</p></div>
       <div class="glass"><h3>Anything else: wrap it</h3><p>Put <code>lidless run</code> in front of any command and the Mac stays awake until it exits. <code>lidless status</code> shows what is holding it.</p></div>
     </div>
     <div class="chips in">
-      <span class="glass">Claude Code</span><span class="glass">Codex</span><span class="glass">Gemini CLI</span><span class="glass">Aider</span><span class="glass">OpenCode</span><span class="glass">Cursor Agent</span><span class="glass">Goose</span><span class="glass">Amp</span><span class="glass">Qwen Code</span><span class="glass">Crush</span><span class="glass">Droid</span><span class="glass">Copilot CLI</span>
+      <span class="glass">Claude Code</span><span class="glass">Codex</span><span class="glass">Antigravity</span><span class="glass">Gemini CLI</span><span class="glass">Aider</span><span class="glass">OpenCode</span><span class="glass">Cursor Agent</span><span class="glass">Goose</span><span class="glass">Amp</span><span class="glass">Qwen Code</span><span class="glass">Crush</span><span class="glass">Droid</span><span class="glass">Copilot CLI</span>
     </div>
   </section>
 
@@ -297,7 +297,7 @@
       <div class="glass"><span class="k">3</span><p style="margin-top:28px">Start an agent. Close the lid.</p></div>
     </div>
     <div class="notes in">
-      <div class="glass"><strong class="lead">What Set Up changes, exactly.</strong> It adds <code>/etc/sudoers.d/lidless</code>, which lets your user run two commands without a password: <code>pmset -a disablesleep 1</code> and <code>pmset -a disablesleep 0</code>. Nothing else. It also links the <code>lidless</code> command into <code>/usr/local/bin</code>. Hooks for Claude Code and Codex are added in the background when either is installed, with a backup of each config file kept first. <strong class="lead">Uninstall</strong> in the menu removes all of it.</div>
+      <div class="glass"><strong class="lead">What Set Up changes, exactly.</strong> It adds <code>/etc/sudoers.d/lidless</code>, which lets your user run two commands without a password: <code>pmset -a disablesleep 1</code> and <code>pmset -a disablesleep 0</code>. Nothing else. It also links the <code>lidless</code> command into <code>/usr/local/bin</code>. Hooks for Claude Code, Codex and Antigravity are added in the background when any of them is installed, with a backup of each config file kept first. <strong class="lead">Uninstall</strong> in the menu removes all of it.</div>
       <div class="glass"><strong class="lead">Not on the App Store</strong> because App Store sandboxing blocks the system call lid-close sleep needs. Same reason tools like Lunar and BetterTouchTool ship outside it.</div>
     </div>
   </section>

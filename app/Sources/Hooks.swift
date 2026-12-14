@@ -1,14 +1,28 @@
-// Adds or removes Lidless's hooks for agents that support them (Claude Code, Codex CLI),
+// Adds or removes Lidless's hooks for agents that support them (Claude Code, Codex CLI, Antigravity),
 // without touching anything else in their config files.
 import Foundation
+
+enum HookFormat {
+    /// Claude Code / Codex: top-level "hooks" -> event -> array of matcher groups wrapping "hooks" handler arrays.
+    case nested
+    /// Antigravity: top-level named hook entry -> event -> flat array of handler objects.
+    case named(String)
+}
 
 struct HookTarget {
     var key: String                                  // agent key, as in Agents.known
     var label: String
-    var file: URL                                    // JSON file holding a top-level "hooks" object
+    var file: URL                                    // JSON file holding the hooks config
     var events: [(name: String, action: String)]
+    var format: HookFormat = .nested
+    var detectPaths: [URL] = []                      // additional dirs indicating the agent is installed
 
     var home: URL { file.deletingLastPathComponent() }
+
+    var isAgentInstalled: Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: home.path) || detectPaths.contains { fm.fileExists(atPath: $0.path) }
+    }
 
     static let userHome = FileManager.default.homeDirectoryForCurrentUser
 
@@ -22,7 +36,18 @@ struct HookTarget {
         file: userHome.appendingPathComponent(".codex/hooks.json"),
         events: [("UserPromptSubmit", "start"), ("Stop", "stop"), ("Interrupt", "stop"), ("SessionEnd", "stop")])
 
-    static let all = [claude, codex]
+    static let antigravity = HookTarget(
+        key: "antigravity", label: "Antigravity",
+        file: userHome.appendingPathComponent(".gemini/config/hooks.json"),
+        events: [("PreInvocation", "start"), ("Stop", "stop")],
+        format: .named("lidless"),
+        detectPaths: [
+            userHome.appendingPathComponent(".gemini/antigravity"),
+            userHome.appendingPathComponent(".gemini/antigravity-cli"),
+            userHome.appendingPathComponent(".gemini/antigravity-ide"),
+        ])
+
+    static let all = [claude, codex, antigravity]
 
     static func target(for key: String) -> HookTarget { all.first { $0.key == key } ?? claude }
 }
@@ -36,12 +61,20 @@ enum Hooks {
         return obj
     }
 
-    static func isInstalled(_ t: HookTarget) -> Bool { isInstalled(in: load(t), events: t.events) }
+    static func isInstalled(_ t: HookTarget) -> Bool { isInstalled(in: load(t), target: t) }
 
-    static func isInstalled(in settings: [String: Any], events: [(name: String, action: String)] = HookTarget.claude.events) -> Bool {
-        guard let hooks = settings["hooks"] as? [String: Any] else { return false }
-        return events.allSatisfy { ev in
-            ((hooks[ev.name] as? [[String: Any]]) ?? []).contains(where: isOurs)
+    static func isInstalled(in settings: [String: Any], target t: HookTarget = .claude) -> Bool {
+        switch t.format {
+        case .nested:
+            guard let hooks = settings["hooks"] as? [String: Any] else { return false }
+            return t.events.allSatisfy { ev in
+                ((hooks[ev.name] as? [[String: Any]]) ?? []).contains(where: isOurs)
+            }
+        case .named(let name):
+            guard let entry = settings[name] as? [String: Any] else { return false }
+            return t.events.allSatisfy { ev in
+                ((entry[ev.name] as? [[String: Any]]) ?? []).contains(where: isOurHandler)
+            }
         }
     }
 
@@ -52,38 +85,69 @@ enum Hooks {
     /// Installed, and every hook is exactly the command this copy of the app would write.
     static func isCurrent(_ t: HookTarget, binary: String) -> Bool {
         let settings = load(t)
-        guard isInstalled(in: settings, events: t.events), let hooks = settings["hooks"] as? [String: Any] else { return false }
-        return t.events.allSatisfy { ev in
-            let expected = command(binary: binary, action: ev.action, key: t.key)
-            return ((hooks[ev.name] as? [[String: Any]]) ?? []).filter(isOurs).allSatisfy { group in
-                ((group["hooks"] as? [[String: Any]]) ?? []).allSatisfy { ($0["command"] as? String) == expected }
+        guard isInstalled(in: settings, target: t) else { return false }
+        switch t.format {
+        case .nested:
+            guard let hooks = settings["hooks"] as? [String: Any] else { return false }
+            return t.events.allSatisfy { ev in
+                let expected = command(binary: binary, action: ev.action, key: t.key)
+                return ((hooks[ev.name] as? [[String: Any]]) ?? []).filter(isOurs).allSatisfy { group in
+                    ((group["hooks"] as? [[String: Any]]) ?? []).allSatisfy { ($0["command"] as? String) == expected }
+                }
+            }
+        case .named(let name):
+            guard let entry = settings[name] as? [String: Any] else { return false }
+            return t.events.allSatisfy { ev in
+                let expected = command(binary: binary, action: ev.action, key: t.key)
+                let handlers = ((entry[ev.name] as? [[String: Any]]) ?? []).filter(isOurHandler)
+                return !handlers.isEmpty && handlers.allSatisfy { ($0["command"] as? String) == expected }
             }
         }
     }
 
+    static func isOurHandler(_ handler: [String: Any]) -> Bool {
+        ((handler["command"] as? String) ?? "").contains(marker)
+    }
+
     static func isOurs(_ group: [String: Any]) -> Bool {
-        ((group["hooks"] as? [[String: Any]]) ?? []).contains { (($0["command"] as? String) ?? "").contains(marker) }
+        ((group["hooks"] as? [[String: Any]]) ?? []).contains(where: isOurHandler)
     }
 
     /// Pure merge, so the self-test can check it without a real settings file.
     static func merged(_ settings: [String: Any], binary: String, install: Bool, target t: HookTarget = .claude) -> [String: Any] {
         var out = settings
-        var hooks = (settings["hooks"] as? [String: Any]) ?? [:]
-        for ev in t.events {
-            var groups = ((hooks[ev.name] as? [[String: Any]]) ?? []).filter { !isOurs($0) }
-            if install {
-                groups.append(["hooks": [["type": "command", "command": command(binary: binary, action: ev.action, key: t.key), "timeout": 5]]])
+        switch t.format {
+        case .nested:
+            var hooks = (settings["hooks"] as? [String: Any]) ?? [:]
+            for ev in t.events {
+                var groups = ((hooks[ev.name] as? [[String: Any]]) ?? []).filter { !isOurs($0) }
+                if install {
+                    groups.append(["hooks": [["type": "command", "command": command(binary: binary, action: ev.action, key: t.key), "timeout": 5]]])
+                }
+                if groups.isEmpty { hooks.removeValue(forKey: ev.name) } else { hooks[ev.name] = groups }
             }
-            if groups.isEmpty { hooks.removeValue(forKey: ev.name) } else { hooks[ev.name] = groups }
+            if hooks.isEmpty { out.removeValue(forKey: "hooks") } else { out["hooks"] = hooks }
+        case .named(let name):
+            if install {
+                var entry: [String: Any] = [:]
+                for ev in t.events {
+                    entry[ev.name] = [["type": "command", "command": command(binary: binary, action: ev.action, key: t.key), "timeout": 5]]
+                }
+                out[name] = entry
+            } else {
+                out.removeValue(forKey: name)
+            }
         }
-        if hooks.isEmpty { out.removeValue(forKey: "hooks") } else { out["hooks"] = hooks }
         return out
     }
 
     /// Writes the change, keeping a one-time backup of the original file. Does nothing if the agent isn't installed.
     static func set(_ t: HookTarget, installed: Bool, binary: String) throws {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: t.home.path) else { return }
+        guard t.isAgentInstalled else { return }
+        if installed && !fm.fileExists(atPath: t.home.path) {
+            try fm.createDirectory(at: t.home, withIntermediateDirectories: true)
+        }
         let backup = t.file.appendingPathExtension("lidless-backup")
         if fm.fileExists(atPath: t.file.path), !fm.fileExists(atPath: backup.path) {
             try fm.copyItem(at: t.file, to: backup)
